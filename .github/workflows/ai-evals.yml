@@ -242,16 +242,12 @@ jobs:
           fi
           npx wp-env run cli wp plugin activate woocommerce
 
-      - name: Verify WooCommerce REST routes are registered
+      - name: Verify WooCommerce is ready for evals
         if: steps.changes.outputs.skip != 'true'
         run: |
-          npx wp-env run cli wp eval '
-            $routes = rest_get_server()->get_routes( "/wc/v3" );
-            if ( empty( $routes ) ) {
-              throw new Exception( "WooCommerce REST routes were not registered." );
-            }
-            echo "WooCommerce REST routes are available.\n";
-          '
+          npx wp-env run cli wp plugin is-active woocommerce
+          # Avoid rest_get_server()->get_routes() in wp-cli: full REST bootstrap OOMs at 128M with Bluehost + Woo.
+          npx wp-env run cli wp eval 'if ( ! class_exists( "WooCommerce" ) ) { fwrite( STDERR, "WooCommerce class not loaded.\n" ); exit( 1 ); } echo "WooCommerce is active.\n";'
 
       - name: Seed WooCommerce product used by eval prompts
         if: steps.changes.outputs.skip != 'true'
