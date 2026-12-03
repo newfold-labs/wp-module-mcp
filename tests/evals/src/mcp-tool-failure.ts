@@ -1,4 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { parseToolResultPayload } from './tool-result-payload.js';
 
 export interface ToolFailureClassification {
   /** The ability logically failed (MCP isError or legacy status envelope). */
@@ -7,26 +8,11 @@ export interface ToolFailureClassification {
   mcpReportsError: boolean;
 }
 
-function readPayload(result: CallToolResult): { statusCode?: number; status?: string } {
-  if (result.structuredContent != null && typeof result.structuredContent === 'object') {
-    return result.structuredContent as { statusCode?: number; status?: string };
-  }
-  const textPart = result.content?.find((part) => part.type === 'text');
-  if (textPart && 'text' in textPart && typeof textPart.text === 'string') {
-    try {
-      return JSON.parse(textPart.text) as { statusCode?: number; status?: string };
-    } catch {
-      return {};
-    }
-  }
-  return {};
-}
-
 /** Classify MCP tool failure signaling for eval scoring. */
 export function classifyToolFailure(result: CallToolResult): ToolFailureClassification {
   const mcpReportsError = result.isError === true;
   let abilityFailed = mcpReportsError;
-  const payload = readPayload(result);
+  const payload = parseToolResultPayload(result);
   if (payload.status === 'error') {
     abilityFailed = true;
   }

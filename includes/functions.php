@@ -280,10 +280,15 @@ function blu_coerce_ability_error_to_wp_error( $result ) {
 	}
 
 	$status_code = null;
-	if ( isset( $result['statusCode'] ) && is_int( $result['statusCode'] ) ) {
-		$status_code = $result['statusCode'];
-	} elseif ( isset( $result['status'] ) && 'error' === $result['status'] ) {
-		$status_code = isset( $result['statusCode'] ) && is_int( $result['statusCode'] ) ? $result['statusCode'] : 500;
+	if ( array_key_exists( 'statusCode', $result ) ) {
+		if ( is_int( $result['statusCode'] ) ) {
+			$status_code = $result['statusCode'];
+		} elseif ( is_string( $result['statusCode'] ) && is_numeric( $result['statusCode'] ) ) {
+			$status_code = (int) $result['statusCode'];
+		}
+	}
+	if ( null === $status_code && isset( $result['status'] ) && 'error' === $result['status'] ) {
+		$status_code = 500;
 	}
 
 	if ( ! is_int( $status_code ) || $status_code < 400 || $status_code > 599 ) {
