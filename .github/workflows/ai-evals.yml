@@ -42,6 +42,8 @@ jobs:
       MCP_EVAL_SERVER_URL: 'http://localhost:8888/index.php?rest_route=/blu/mcp'
       MCP_EVAL_NAMESPACE: 'blu'
       WP_EVAL_USER: admin
+      # wp eval in the Bluehost + WooCommerce stack can exceed the default 128M when REST routes are enumerated.
+      WP_CLI_PHP_ARGS: '-d memory_limit=512M'
       MCP_ABILITY_NAMES_OUT: /tmp/mcp-ability-names.txt
       BRAND_PLUGIN_DIR: wp-plugin-bluehost
 
