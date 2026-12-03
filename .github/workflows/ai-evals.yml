@@ -246,16 +246,11 @@ jobs:
         if: steps.changes.outputs.skip != 'true'
         run: |
           npx wp-env run cli wp eval '
-            $request = new WP_REST_Request( "GET", "/" );
-            apply_filters( "rest_pre_dispatch", null, rest_get_server(), $request );
-            $routes = rest_get_server()->get_routes();
-            foreach ( array_keys( $routes ) as $route ) {
-              if ( 0 === strpos( $route, "/wc/v3/" ) ) {
-                echo "WooCommerce REST routes are available.\n";
-                return;
-              }
+            $routes = rest_get_server()->get_routes( "/wc/v3" );
+            if ( empty( $routes ) ) {
+              throw new Exception( "WooCommerce REST routes were not registered." );
             }
-            throw new Exception( "WooCommerce REST routes were not registered." );
+            echo "WooCommerce REST routes are available.\n";
           '
 
       - name: Seed WooCommerce product used by eval prompts
