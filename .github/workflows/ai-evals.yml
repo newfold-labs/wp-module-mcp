@@ -244,12 +244,14 @@ jobs:
         if: steps.changes.outputs.skip != 'true'
         run: |
           npx wp-env run cli wp eval '
+            ini_set( "memory_limit", "256M" );
             $request = new WP_REST_Request( "GET", "/" );
             apply_filters( "rest_pre_dispatch", null, rest_get_server(), $request );
             $routes = rest_get_server()->get_routes();
             foreach ( array_keys( $routes ) as $route ) {
               if ( 0 === strpos( $route, "/wc/v3/" ) ) {
                 echo "WooCommerce REST routes are available.\n";
+                echo "Peak memory: " . round( memory_get_peak_usage( true ) / 1048576, 1 ) . " MiB\n";
                 return;
               }
             }
