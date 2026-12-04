@@ -168,6 +168,10 @@ jobs:
             --arg plugin_dir "$PLUGIN_DIR_NAME" \
             '{
               plugins: [$plugin],
+              config: {
+                WP_MEMORY_LIMIT: "256M",
+                WP_MAX_MEMORY_LIMIT: "256M"
+              },
               mappings: {
                 ("wp-content/plugins/" + $plugin_dir + "/vendor/newfold-labs/wp-module-mcp"): $module,
                 "wp-content/mu-plugins/mcp-eval-content-types.php": $fixture
@@ -243,14 +247,13 @@ jobs:
       - name: Verify WooCommerce REST routes are registered
         if: steps.changes.outputs.skip != 'true'
         run: |
-          npx wp-env run cli php -d memory_limit=256M /usr/local/bin/wp eval '
+          npx wp-env run cli wp eval '
             $request = new WP_REST_Request( "GET", "/" );
             apply_filters( "rest_pre_dispatch", null, rest_get_server(), $request );
             $routes = rest_get_server()->get_routes();
             foreach ( array_keys( $routes ) as $route ) {
               if ( 0 === strpos( $route, "/wc/v3/" ) ) {
                 echo "WooCommerce REST routes are available.\n";
-                echo "Peak memory: " . round( memory_get_peak_usage( true ) / 1048576, 1 ) . " MiB\n";
                 return;
               }
             }
