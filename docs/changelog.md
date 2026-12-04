@@ -12,6 +12,7 @@ Notable changes are listed here; older history may be on **GitHub Releases**.
 ## [Unreleased]
 
 - Changed: module ability and REST failures return `WP_Error` to PHP callers and MCP tool errors (`isError: true`) to clients. PHP callers must handle errors before reading result arrays. Successful responses are unchanged. MCP error messages for 5xx and unclassified errors are redacted; third-party custom error arrays are not converted.
+- Added: `blu/update-user` and `blu/update-current-user` declare `name` (display name) and `description` (biography), which they already passed on to `/wp/v2/users`. `blu/get-user` and `blu/users-search` take an optional `context` (`view` or `edit`, default `edit`); `view` answers without e-mail addresses, roles or capabilities.
 
 - Fixed: direct media-file reads now check permission on the attachment. Uploads reject files whose content does not match an allowed extension, before attachment registration.
 

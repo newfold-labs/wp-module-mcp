@@ -168,6 +168,10 @@ jobs:
             --arg plugin_dir "$PLUGIN_DIR_NAME" \
             '{
               plugins: [$plugin],
+              config: {
+                WP_MEMORY_LIMIT: "256M",
+                WP_MAX_MEMORY_LIMIT: "256M"
+              },
               mappings: {
                 ("wp-content/plugins/" + $plugin_dir + "/vendor/newfold-labs/wp-module-mcp"): $module,
                 "wp-content/mu-plugins/mcp-eval-content-types.php": $fixture

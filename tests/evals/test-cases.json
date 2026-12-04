@@ -1059,6 +1059,14 @@
     "series_id": "users-test-user"
   },
   {
+    "id": "updating-user-display-name-97",
+    "description": "Updating user display name",
+    "prompt": "Change test_user's display name to 'Test User' and set their biography to 'Writes about SEO.'",
+    "expected_tool": "blu_update-user",
+    "source": "Users.php",
+    "series_id": "users-test-user"
+  },
+  {
     "id": "verifying-updated-user-role-60",
     "description": "Verifying updated user role",
     "prompt": "Search users for 'test_user' and confirm the role is Editor.",

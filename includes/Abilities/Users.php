@@ -9,6 +9,30 @@ namespace BLU\Abilities;
 class Users {
 
 	/**
+	 * Input schema of a user read's `context`: `view` answers a user's public profile, without e-mail address, roles or capabilities.
+	 */
+	private const READ_CONTEXT_SCHEMA = array(
+		'type'        => 'string',
+		'enum'        => array( 'view', 'edit' ),
+		'default'     => 'edit',
+		'description' => 'WordPress REST `context`. `edit` (the default) includes e-mail addresses, roles and capabilities; `view` is the public profile alone.',
+	);
+
+	/**
+	 * Input schema of the profile fields a user update passes on to `/wp/v2/users`.
+	 */
+	private const PROFILE_SCHEMA = array(
+		'name'        => array(
+			'type'        => 'string',
+			'description' => 'Display name: the name the site shows for the user, e.g. as a post\'s author.',
+		),
+		'description' => array(
+			'type'        => 'string',
+			'description' => 'Biographical info shown on the user\'s author archive.',
+		),
+	);
+
+	/**
 	 * Constructor - registers all user-related abilities.
 	 */
 	public function __construct() {
@@ -48,13 +72,13 @@ class Users {
 								'type' => 'string',
 							),
 						),
+						'context'  => self::READ_CONTEXT_SCHEMA,
 					),
 				),
 				'execute_callback'    => function ( $input = null ) {
 					$request = new \WP_REST_Request( 'GET', '/wp/v2/users' );
 					$query   = is_array( $input ) ? $input : array();
-					unset( $query['context'] );
-					$query['context'] = 'edit';
+					$query['context'] = $query['context'] ?? 'edit';
 					$request->set_query_params( $query );
 					$response = rest_do_request( $request );
 					return blu_standardize_rest_response( $response );
@@ -80,17 +104,18 @@ class Users {
 				'input_schema'        => array(
 					'type'       => 'object',
 					'properties' => array(
-						'id' => array(
+						'id'      => array(
 							'type'        => 'integer',
 							'description' => 'User ID',
 						),
+						'context' => self::READ_CONTEXT_SCHEMA,
 					),
 					'required'   => array( 'id' ),
 				),
 				'execute_callback'    => function ( $input ) {
 					$user_id = (int) $input['id'];
 					$request = new \WP_REST_Request( 'GET', '/wp/v2/users/' . $user_id );
-					$request->set_query_params( array( 'context' => 'edit' ) );
+					$request->set_query_params( array( 'context' => $input['context'] ?? 'edit' ) );
 					$response = rest_do_request( $request );
 					return blu_standardize_rest_response( $response );
 				},
@@ -198,7 +223,7 @@ class Users {
 								'type' => 'string',
 							),
 						),
-					),
+					) + self::PROFILE_SCHEMA,
 					'required'   => array( 'id' ),
 				),
 				'execute_callback'    => function ( $input ) {
@@ -315,7 +340,7 @@ class Users {
 							'type'        => 'string',
 							'description' => 'Last name',
 						),
-					),
+					) + self::PROFILE_SCHEMA,
 				),
 				'execute_callback'    => function ( $input = null ) {
 					$request = new \WP_REST_Request( 'PUT', '/wp/v2/users/me' );
