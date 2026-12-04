@@ -243,8 +243,7 @@ jobs:
       - name: Verify WooCommerce REST routes are registered
         if: steps.changes.outputs.skip != 'true'
         run: |
-          npx wp-env run cli wp eval '
-            ini_set( "memory_limit", "256M" );
+          npx wp-env run cli php -d memory_limit=256M /usr/local/bin/wp eval '
             $request = new WP_REST_Request( "GET", "/" );
             apply_filters( "rest_pre_dispatch", null, rest_get_server(), $request );
             $routes = rest_get_server()->get_routes();
