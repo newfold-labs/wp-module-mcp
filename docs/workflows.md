@@ -24,9 +24,9 @@ Files live under **`.github/workflows/`**.
 
 - **Satis / webhook:** `WEBHOOK_TOKEN` (for Satis dispatch)
 - **Translations:** `TRANSLATOR_API_KEY` (for auto-translate)
-- **AI evals (`ai-evals.yml`):** `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_GATEWAY_TOKEN` (org secrets). No MCP URL or auth secrets — CI uses local wp-env + application password.
+- **AI evals (`ai-evals.yml`):** `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_GATEWAY_TOKEN` (org secrets). No MCP URL or auth secrets — CI uses local wp-env + application password. Heavy `wp eval` / `eval-file` steps run via `tests/evals/bin/ci-wp-cli.sh` (`php -d memory_limit=512M`) because wp-env volume mappings cannot target PHP `conf.d`.
 
 ## Variables (repository / org)
 
-- **AI evals:** `CLOUDFLARE_AI_GATEWAY_ID`. Optional `MCP_EVAL_NAMESPACE` (default `blu`) if set on the job env.
+- **AI evals:** `CLOUDFLARE_AI_GATEWAY_ID`. Optional `MCP_EVAL_NAMESPACE` (default `blu`) if set on the job env. Default eval model is `openai/gpt-6-luna` (similar cost tier to retired `gpt-5-mini`; override via workflow_dispatch `model` or `MODEL` env). For GPT-6 models with tools, the runner sets `reasoning_effort: none` by default. Set `EVAL_REASONING_EFFORT` to another value, or `omit`/`off` to leave the parameter out (for models such as `gpt-4o-mini` that reject it).
 

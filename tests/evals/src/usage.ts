@@ -43,6 +43,9 @@ const MODEL_PRICING_PER_1M: Record<string, ModelPricingPerMillion> = {
   'gpt-5.4-mini': { input: 0.75, cachedInput: 0.075, output: 4.5 },
   'gpt-5.4-nano': { input: 0.2, cachedInput: 0.02, output: 1.25 },
   'gpt-5.4-pro': { input: 30.0, output: 180.0 },
+  /** OpenAI successor to shutdown `gpt-5-mini` (Standard API; see developers.openai.com pricing). */
+  'gpt-6.1-terra': { input: 1.0, cachedInput: 0.05, output: 5.0 },
+  'gpt-6-luna': { input: 0.1, cachedInput: 0.01, output: 0.5 },
   'gpt-4.1': { input: 2.0, cachedInput: 0.5, output: 8.0 },
   'gpt-4.1-mini': { input: 0.4, cachedInput: 0.1, output: 1.6 },
   'gpt-4.1-nano': { input: 0.1, cachedInput: 0.025, output: 0.4 },
