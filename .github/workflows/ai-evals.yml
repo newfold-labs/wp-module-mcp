@@ -255,11 +255,15 @@ jobs:
           echo "memory_limit via ci-wp-cli.sh: ${LIMIT}"
           test "${LIMIT}" = "512M"
 
-      - name: Verify WooCommerce REST routes for evals
+      - name: Verify WooCommerce REST routes are registered
         if: steps.changes.outputs.skip != 'true'
         run: |
           npx wp-env run cli bash "${{ env.MCP_EVAL_WP_CLI }}" eval '
-            foreach ( array_keys( rest_get_server()->get_routes() ) as $route ) {
+            // WooCommerce 10.3+ registers routes lazily during REST index discovery.
+            $request = new WP_REST_Request( "GET", "/" );
+            apply_filters( "rest_pre_dispatch", null, rest_get_server(), $request );
+            $routes = rest_get_server()->get_routes();
+            foreach ( array_keys( $routes ) as $route ) {
               if ( 0 === strpos( $route, "/wc/v3/" ) ) {
                 echo "WooCommerce REST routes are available.\n";
                 return;

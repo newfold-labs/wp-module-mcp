@@ -265,56 +265,6 @@ function blu_prepare_ability_response( $status, $message ) {
 }
 
 /**
- * Whether an array matches the top-level BLU ability response envelope.
- *
- * @param array $result Ability execute result.
- *
- * @return bool
- */
-function blu_is_ability_response_envelope( array $result ) {
-	return array_key_exists( 'statusCode', $result ) && array_key_exists( 'message', $result );
-}
-
-/**
- * Converts a legacy BLU ability error envelope into WP_Error for MCP tool errors.
- *
- * Only top-level envelopes with both `statusCode` and `message` are considered.
- * Explicit `status: "success"` is never coerced. HTTP failures use `statusCode`
- * 400–599 when `status` is omitted or `error`. The MCP adapter sets isError: true
- * for WP_Error only. Used from blu/call-ability before responding to clients.
- *
- * @param mixed $result Ability execute result.
- *
- * @return mixed Input unchanged, or WP_Error when the envelope signals failure.
- */
-function blu_coerce_ability_error_to_wp_error( $result ) {
-	if ( is_wp_error( $result ) || ! is_array( $result ) || ! blu_is_ability_response_envelope( $result ) ) {
-		return $result;
-	}
-
-	if ( isset( $result['status'] ) && 'success' === $result['status'] ) {
-		return $result;
-	}
-
-	if ( isset( $result['status'] ) && 'error' !== $result['status'] ) {
-		return $result;
-	}
-
-	$status_code = null;
-	if ( is_int( $result['statusCode'] ) ) {
-		$status_code = $result['statusCode'];
-	} elseif ( is_string( $result['statusCode'] ) && is_numeric( $result['statusCode'] ) ) {
-		$status_code = (int) $result['statusCode'];
-	}
-
-	if ( ! is_int( $status_code ) || $status_code < 400 || $status_code > 599 ) {
-		return $result;
-	}
-
-	return blu_prepare_ability_response( $status_code, $result['message'] );
-}
-
-/**
  * Standardizes a REST API response into a consistent format.
  *
  * @param mixed $response The original response which can be a WP_Error or WP_REST_Response.
