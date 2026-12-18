@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: 'Model to use for evals (e.g. openai/gpt-5-mini, openai/gpt-4o)'
+        description: 'Model to use for evals (default ~5-mini cost: openai/gpt-6-luna; fuller mini: openai/gpt-6.1-terra)'
         required: false
-        default: 'openai/gpt-5-mini'
+        default: 'openai/gpt-6-luna'
         type: string
       run_all:
         description: 'Run all test cases (ignore file change filtering)'
@@ -38,10 +38,12 @@ jobs:
     timeout-minutes: 90
     env:
       CF_AI_GATEWAY_URL: 'https://gateway.ai.cloudflare.com/v1/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/${{ vars.CLOUDFLARE_AI_GATEWAY_ID }}/compat/chat/completions'
-      MODEL: ${{ inputs.model || 'openai/gpt-5-mini' }}
+      MODEL: ${{ inputs.model || 'openai/gpt-6-luna' }}
       MCP_EVAL_SERVER_URL: 'http://localhost:8888/index.php?rest_route=/blu/mcp'
       MCP_EVAL_NAMESPACE: 'blu'
       WP_EVAL_USER: admin
+      # Heavy wp eval / eval-file steps use tests/evals/bin/ci-wp-cli.sh (mapped into mu-plugins); wp-env cannot mount PHP conf.d.
+      MCP_EVAL_WP_CLI: /var/www/html/wp-content/mu-plugins/ci-wp-cli.sh
       MCP_ABILITY_NAMES_OUT: /tmp/mcp-ability-names.txt
       BRAND_PLUGIN_DIR: wp-plugin-bluehost
 
@@ -165,6 +167,7 @@ jobs:
             --arg plugin "${{ github.workspace }}/${{ env.BRAND_PLUGIN_DIR }}" \
             --arg module "${{ github.workspace }}" \
             --arg fixture "${{ github.workspace }}/tests/evals/fixtures/content-types.php" \
+            --arg wp_cli "${{ github.workspace }}/tests/evals/bin/ci-wp-cli.sh" \
             --arg plugin_dir "$PLUGIN_DIR_NAME" \
             '{
               plugins: [$plugin],
@@ -174,7 +177,8 @@ jobs:
               },
               mappings: {
                 ("wp-content/plugins/" + $plugin_dir + "/vendor/newfold-labs/wp-module-mcp"): $module,
-                "wp-content/mu-plugins/mcp-eval-content-types.php": $fixture
+                "wp-content/mu-plugins/mcp-eval-content-types.php": $fixture,
+                "wp-content/mu-plugins/ci-wp-cli.sh": $wp_cli
               }
             }' > .wp-env.override.json
           cat .wp-env.override.json
@@ -244,10 +248,18 @@ jobs:
           fi
           npx wp-env run cli wp plugin activate woocommerce
 
+      - name: Verify wp-env CLI memory wrapper for eval commands
+        if: steps.changes.outputs.skip != 'true'
+        run: |
+          LIMIT=$(npx wp-env run cli bash "${{ env.MCP_EVAL_WP_CLI }}" eval 'echo ini_get("memory_limit");' | tr -d '\r\n')
+          echo "memory_limit via ci-wp-cli.sh: ${LIMIT}"
+          test "${LIMIT}" = "512M"
+
       - name: Verify WooCommerce REST routes are registered
         if: steps.changes.outputs.skip != 'true'
         run: |
-          npx wp-env run cli wp eval '
+          npx wp-env run cli bash "${{ env.MCP_EVAL_WP_CLI }}" eval '
+            // WooCommerce 10.3+ registers routes lazily during REST index discovery.
             $request = new WP_REST_Request( "GET", "/" );
             apply_filters( "rest_pre_dispatch", null, rest_get_server(), $request );
             $routes = rest_get_server()->get_routes();
@@ -263,7 +275,7 @@ jobs:
       - name: Seed WooCommerce product used by eval prompts
         if: steps.changes.outputs.skip != 'true'
         run: |
-          PRODUCT_ID=$(npx wp-env run cli wp eval '
+          PRODUCT_ID=$(npx wp-env run cli bash "${{ env.MCP_EVAL_WP_CLI }}" eval '
             $product = new WC_Product_Simple();
             $product->set_name( "AI Eval Sample Product" );
             $product->set_status( "publish" );
@@ -302,7 +314,7 @@ jobs:
         if: steps.changes.outputs.skip != 'true'
         run: |
           PLUGIN_DIR_NAME="$(basename "${{ env.BRAND_PLUGIN_DIR }}")"
-          SEED_OUTPUT=$(npx wp-env run cli wp eval-file "wp-content/plugins/${PLUGIN_DIR_NAME}/vendor/newfold-labs/wp-module-mcp/tests/evals/fixtures/seed.php")
+          SEED_OUTPUT=$(npx wp-env run cli bash "${{ env.MCP_EVAL_WP_CLI }}" eval-file "wp-content/plugins/${PLUGIN_DIR_NAME}/vendor/newfold-labs/wp-module-mcp/tests/evals/fixtures/seed.php")
           FIXTURES=$(printf '%s\n' "$SEED_OUTPUT" | sed -n 's/^MCP_EVAL_FIXTURES=//p' | tail -1)
           if ! printf '%s' "$FIXTURES" | jq -e 'type == "object" and all(.[]; type == "number" and . > 0)' >/dev/null; then
             echo "::error::Could not seed standalone eval objects."

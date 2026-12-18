@@ -14,6 +14,7 @@ import {
   type CompletionUsagePayload,
   type EvalUsage,
 } from './usage.js';
+import { shouldFlagExecutionFailed } from './mcp-tool-failure.js';
 
 const DEFAULT_MAX_TURNS = 20;
 
@@ -118,6 +119,40 @@ function collectMatchingCalls(
   return { matched, lastRelevant };
 }
 
+type OutboundChatMessage = Omit<ChatMessage, 'toolError'>;
+
+/** GPT-6 Chat Completions models reject function tools unless reasoning is disabled. */
+export function modelDefaultsReasoningEffortNone(model: string): boolean {
+  const withoutProvider = model.trim().toLowerCase().replace(/^[^/]+\//, '');
+  return withoutProvider.startsWith('gpt-6');
+}
+
+/** Chat Completions payload for the Cloudflare OpenAI-compat gateway. */
+export function buildChatCompletionBody(
+  model: string,
+  messages: OutboundChatMessage[],
+  tools: OpenAiFunctionTool[],
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    model,
+    messages,
+    tool_choice: 'auto',
+  };
+  if (tools.length > 0) {
+    body.tools = tools;
+    const effort = process.env.EVAL_REASONING_EFFORT?.trim();
+    if (effort === 'omit' || effort === 'off' || effort === 'false' || effort === '0') {
+      return body;
+    }
+    if (effort && effort.length > 0) {
+      body.reasoning_effort = effort;
+    } else if (modelDefaultsReasoningEffortNone(model)) {
+      body.reasoning_effort = 'none';
+    }
+  }
+  return body;
+}
+
 export async function runAgentEval(options: AgentEvalOptions): Promise<AgentEvalResult> {
   const expectedNorm = normalizeToolName(options.expectedTool);
   const maxTurns = options.maxTurns ?? DEFAULT_MAX_TURNS;
@@ -158,7 +193,13 @@ export async function runAgentEval(options: AgentEvalOptions): Promise<AgentEval
               'cf-aig-authorization': `Bearer ${options.gatewayToken}`,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ model: options.model, messages: messages.map(({ toolError: _toolError, ...message }) => message), tools, tool_choice: 'auto' }),
+            body: JSON.stringify(
+              buildChatCompletionBody(
+                options.model,
+                messages.map(({ toolError: _toolError, ...message }) => message),
+                tools,
+              ),
+            ),
             signal: AbortSignal.timeout(60_000),
           });
           break;
@@ -287,15 +328,7 @@ export async function runAgentEval(options: AgentEvalOptions): Promise<AgentEval
         toolError: result.isError === true,
       });
       if (matchesExpectedToolCall(toolName, call.function?.arguments, expectedNorm)) {
-        let statusCode: number | undefined;
-        let failed = result.isError === true;
-        try {
-          const payload = JSON.parse(formatToolResultForModel(result)) as { statusCode?: number; status?: string };
-          statusCode = payload.statusCode;
-          if (payload.status === 'error') failed = true;
-        } catch { /* The response may be plain text. */ }
-        if (statusCode !== undefined && statusCode >= 400) failed = true;
-        executionFailed = options.expectToolError ? !failed : failed;
+        executionFailed = shouldFlagExecutionFailed(result, options.expectToolError);
       }
       if (matchesRestAlternative(toolName, call.function?.arguments, options.restAlternatives ?? [], result)) {
         restAlternative = true;
