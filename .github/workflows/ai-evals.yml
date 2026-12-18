@@ -384,7 +384,7 @@ jobs:
 
       - name: Comment on PR
         if: always() && github.event_name == 'pull_request' && steps.changes.outputs.skip != 'true'
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: ai-eval-results
           path: combined-report.md
