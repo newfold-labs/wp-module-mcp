@@ -54,6 +54,10 @@ The AI selection report distinguishes exact ability selections (pass), successfu
 - Add or update **WPUnit** tests when behavior changes.
 - Playwright failures may surface from the **Bluehost** workflow; coordinate fixes in the plugin or module as needed.
 
+### AI eval rejection cases
+
+Cases marked `expect_tool_error` pass only when the expected tool returns MCP `isError: true`. A `statusCode` of 400 in the response body alone produces a warning: a client relying on the MCP flag would treat that call as successful. For cases expecting success, the runner also checks for `status: "error"` or a 4xx/5xx `statusCode` in the payload, including under `result`.
+
 ### AI eval selection-only cases
 
 Cases marked `selection_only` exercise ability discovery and selection without executing the selected or any other non-discovery tool. These cases cover editor-client actions and abilities that depend on external image, logo, or document services; they do not verify execution or WordPress state. Stateful post cases check the seeded post or created draft through WordPress REST in addition to tracking the tool selected.
