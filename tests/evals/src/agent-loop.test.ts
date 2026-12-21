@@ -4,23 +4,30 @@ import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { buildChatCompletionBody, runAgentEval } from './agent-loop.js';
 import { safeTrace, summarizeFailure } from './diagnostics.js';
 
-test('buildChatCompletionBody disables reasoning when sending function tools', () => {
+test('buildChatCompletionBody applies reasoning defaults and overrides only with function tools', (t) => {
+  const previous = process.env.EVAL_REASONING_EFFORT;
+  t.after(() => {
+    if (previous === undefined) delete process.env.EVAL_REASONING_EFFORT;
+    else process.env.EVAL_REASONING_EFFORT = previous;
+  });
+  delete process.env.EVAL_REASONING_EFFORT;
+
   const tools = [{ type: 'function' as const, function: { name: 'blu-call-ability', description: 'x', parameters: { type: 'object', properties: {} } } }];
-  const body = buildChatCompletionBody('openai/gpt-6-luna', [{ role: 'user', content: 'hi' }], tools);
+  const messages = [{ role: 'user' as const, content: 'hi' }];
+  const model = 'openai/gpt-6-luna';
+  const body = buildChatCompletionBody(model, messages, tools);
   assert.equal(body.reasoning_effort, 'none');
   assert.equal((body.tools as unknown[]).length, 1);
-  const noTools = buildChatCompletionBody('openai/gpt-6-luna', [{ role: 'user', content: 'hi' }], []);
-  assert.equal('reasoning_effort' in noTools, false);
-  const legacy = buildChatCompletionBody('openai/gpt-4o-mini', [{ role: 'user', content: 'hi' }], tools);
-  assert.equal('reasoning_effort' in legacy, false);
-  const prev = process.env.EVAL_REASONING_EFFORT;
-  process.env.EVAL_REASONING_EFFORT = 'omit';
-  try {
-    const omitted = buildChatCompletionBody('openai/gpt-6-luna', [{ role: 'user', content: 'hi' }], tools);
-    assert.equal('reasoning_effort' in omitted, false);
-  } finally {
-    if (prev === undefined) delete process.env.EVAL_REASONING_EFFORT;
-    else process.env.EVAL_REASONING_EFFORT = prev;
+  assert.equal('reasoning_effort' in buildChatCompletionBody(model, messages, []), false);
+  assert.equal('reasoning_effort' in buildChatCompletionBody('openai/gpt-4o-mini', messages, tools), false);
+
+  process.env.EVAL_REASONING_EFFORT = 'low';
+  assert.equal(buildChatCompletionBody(model, messages, tools).reasoning_effort, 'low');
+  assert.equal('reasoning_effort' in buildChatCompletionBody(model, messages, []), false);
+
+  for (const effort of ['omit', 'off']) {
+    process.env.EVAL_REASONING_EFFORT = effort;
+    assert.equal('reasoning_effort' in buildChatCompletionBody(model, messages, tools), false, effort);
   }
 });
 

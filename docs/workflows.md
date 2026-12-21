@@ -29,5 +29,6 @@ Files live under **`.github/workflows/`**.
 ## Variables (repository / org)
 
 - **AI evals:** `CLOUDFLARE_AI_GATEWAY_ID`. Optional `MCP_EVAL_NAMESPACE` (default `blu`) if set on the job env.
-- **Eval model:** CI and the local runner default to `openai/gpt-6-luna`. Override it with the `model` workflow input or the local `MODEL` environment variable. For GPT-6 requests with function tools, the runner sends `reasoning_effort: none` by default. Set `EVAL_REASONING_EFFORT` to override it, or use `omit` or `off` to leave the parameter out.
+- **Eval model:** CI and the local runner default to `openai/gpt-6-luna`. Override it with the `model` workflow input or the local `MODEL` environment variable.
+- **Reasoning effort:** For GPT-6 requests with function tools, the runner sends `reasoning_effort: none` by default. For local runs, set `EVAL_REASONING_EFFORT` to override the value, or use `omit` or `off` to leave the parameter out. The GitHub Actions workflow does not expose this override.
 
