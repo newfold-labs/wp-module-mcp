@@ -23,36 +23,36 @@ function coerceStatusCode(value: unknown): number | undefined {
   return undefined;
 }
 
-function envelopeFromRecord(record: Record<string, unknown>): BluEnvelopeFields {
-  const statusCode = coerceStatusCode(record.statusCode);
-  const status = typeof record.status === 'string' ? record.status : undefined;
-  if (statusCode !== undefined || status !== undefined) {
-    return { statusCode, status };
-  }
-  // Only unwrap when the current level is not already a BLU envelope (success payloads may nest other data under result).
-  const nested = record.result;
-  if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
-    return envelopeFromRecord(nested as Record<string, unknown>);
-  }
-  return {};
+export function isFailureEnvelope({ status, statusCode }: BluEnvelopeFields): boolean {
+  return status === 'error' || (statusCode !== undefined && statusCode >= 400 && statusCode <= 599);
 }
 
-/** Read BLU status fields from an MCP tool result (mirrors agent-loop model formatting). */
+function* toolPayloads(result: CallToolResult): Generator<unknown> {
+  const structured = result.structuredContent;
+  if (structured != null) {
+    yield typeof structured === 'string' ? parseJsonValue(structured) : structured;
+  }
+  for (const part of result.content ?? []) {
+    if (part.type === 'text') yield parseJsonValue(part.text);
+  }
+}
+
+/** Prefer the first failure across all gateway envelopes, otherwise keep the first reported status. */
 export function parseToolResultPayload(result: CallToolResult): BluEnvelopeFields {
-  let raw: unknown;
-  if (result.structuredContent != null) {
-    raw =
-      typeof result.structuredContent === 'string'
-        ? parseJsonValue(result.structuredContent)
-        : result.structuredContent;
-  } else {
-    const textPart = result.content?.find((part) => part.type === 'text');
-    if (textPart && 'text' in textPart && typeof textPart.text === 'string') {
-      raw = parseJsonValue(textPart.text);
+  let first: BluEnvelopeFields | undefined;
+  for (let payload of toolPayloads(result)) {
+    // Only follow gateway `result` links, not arbitrary application data such as `message`.
+    while (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+      const record = payload as Record<string, unknown>;
+      const statusCode = coerceStatusCode(record.statusCode);
+      const status = typeof record.status === 'string' ? record.status : undefined;
+      if (statusCode !== undefined || status !== undefined) {
+        const envelope = { statusCode, status };
+        if (isFailureEnvelope(envelope)) return envelope;
+        first ??= envelope;
+      }
+      payload = record.result;
     }
   }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return {};
-  }
-  return envelopeFromRecord(raw as Record<string, unknown>);
+  return first ?? {};
 }

@@ -1,5 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { parseToolResultPayload } from './tool-result-payload.js';
+import { isFailureEnvelope, parseToolResultPayload } from './tool-result-payload.js';
 
 export interface ToolFailureClassification {
   /** The ability logically failed (MCP isError or legacy status envelope). */
@@ -11,14 +11,7 @@ export interface ToolFailureClassification {
 /** Classify MCP tool failure signaling for eval scoring. */
 export function classifyToolFailure(result: CallToolResult): ToolFailureClassification {
   const mcpReportsError = result.isError === true;
-  let abilityFailed = mcpReportsError;
-  const payload = parseToolResultPayload(result);
-  if (payload.status === 'error') {
-    abilityFailed = true;
-  }
-  if (typeof payload.statusCode === 'number' && payload.statusCode >= 400 && payload.statusCode <= 599) {
-    abilityFailed = true;
-  }
+  const abilityFailed = mcpReportsError || isFailureEnvelope(parseToolResultPayload(result));
   return { abilityFailed, mcpReportsError };
 }
 
@@ -30,9 +23,6 @@ export function shouldFlagExecutionFailed(
   result: CallToolResult,
   expectToolError: boolean | undefined
 ): boolean {
-  const { abilityFailed, mcpReportsError } = classifyToolFailure(result);
-  if (expectToolError) {
-    return !abilityFailed || !mcpReportsError;
-  }
-  return abilityFailed;
+  if (expectToolError) return result.isError !== true;
+  return classifyToolFailure(result).abilityFailed;
 }

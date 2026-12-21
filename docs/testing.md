@@ -56,7 +56,9 @@ The AI selection report distinguishes exact ability selections (pass), successfu
 
 ### AI eval rejection cases
 
-Cases marked `expect_tool_error` pass only when the expected tool returns MCP `isError: true`. A `statusCode` of 400 in the response body alone produces a warning: a client relying on the MCP flag would treat that call as successful. For cases expecting success, the runner also checks for `status: "error"` or a 4xx/5xx `statusCode` in the payload, including under `result`.
+Cases marked `expect_tool_error` pass only when the expected tool returns MCP `isError: true`. A `statusCode` of 400 in the response body alone produces a warning: a client relying on the MCP flag would treat that call as successful.
+
+For cases expecting success, the runner checks structured content and each JSON text block, following nested `result` objects. A `status: "error"` or 4xx/5xx `statusCode` at any of those levels takes precedence over a success elsewhere. The runner does not search unrelated fields such as `message` for errors.
 
 ### AI eval selection-only cases
 
