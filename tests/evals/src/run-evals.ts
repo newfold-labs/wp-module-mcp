@@ -261,8 +261,14 @@ export async function runEvals(options: EvalRunOptions): Promise<EvalRunResult> 
             );
             pass++;
           } else if (status === 'warning') {
+            let warningDetail = `REST alternative: \`${actual}\` (${result.turns} turns)`;
+            if (result.executionFailed) {
+              warningDetail = test.expect_tool_error
+                ? `Selected; rejection missing or MCP isError false: \`${actual}\` (${result.turns} turns)`
+                : `Selected; execution failed: \`${actual}\` (${result.turns} turns)`;
+            }
             rows.push(
-              `| :warning: | ${escapeCell(description)} | ${expected} | ${result.executionFailed ? 'Selected; execution failed' : 'REST alternative'}: \`${actual}\` (${result.turns} turns) | ${usageCell} |`
+              `| :warning: | ${escapeCell(description)} | ${expected} | ${warningDetail} | ${usageCell} |`
             );
             warning++;
           } else {
