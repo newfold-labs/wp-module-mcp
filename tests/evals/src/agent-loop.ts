@@ -132,13 +132,10 @@ export function buildChatCompletionBody(
   messages: OutboundChatMessage[],
   tools: OpenAiFunctionTool[],
 ): Record<string, unknown> {
-  const body: Record<string, unknown> = {
-    model,
-    messages,
-    tool_choice: 'auto',
-  };
+  const body: Record<string, unknown> = { model, messages };
   if (tools.length > 0) {
     body.tools = tools;
+    body.tool_choice = 'auto';
     const effort = process.env.EVAL_REASONING_EFFORT?.trim();
     if (effort === 'omit' || effort === 'off' || effort === 'false' || effort === '0') {
       return body;
