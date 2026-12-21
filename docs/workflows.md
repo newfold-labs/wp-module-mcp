@@ -20,6 +20,10 @@ Files live under **`.github/workflows/`**.
 | **dependabot-auto-merge.yml** | On completion of `Lint`, `Codecoverage-Main`, or `Build and Test … (Playwright tests)`, calls reusable **dependabot-auto-merge** — verifies every check run on the head SHA is green, then approves and merges Dependabot PRs. Gates on its own check-run aggregation, so it works without branch-protection required status checks |
 | **ai-evals.yml** | PR / manual **MCP checks**: spins up **wp-env** with a 256 MB WordPress memory limit and **wp-plugin-bluehost** (PR branch mapped into vendor), installs/activates **WooCommerce**, and creates a WP **application password** via WP-CLI. The required deterministic smoke test checks the three gateway tools, prompt listing and retrieval, REST ability discovery, schemas, endpoint metadata, and GET dispatch. Multi-turn tool-selection evals run via **Cloudflare AI Gateway** + **MCP SDK** and update a sticky advisory PR comment (plus the GitHub Actions job summary) with a compact report—including per-test and total token usage and estimated USD cost—and an argument-free trace artifact. Model-selection mismatches are reported as counts and warnings without failing the eval step; runner or reporting failures still fail the step. Cases with the same **`series_id`** run in order with **shared chat history**. Menu cases verify WordPress state after the model acts. Coverage vs **`tests/evals/test-cases.json`** is also non-blocking. |
 
+## AI eval setup
+
+Heavy `wp eval` and `wp eval-file` commands run through `tests/evals/bin/ci-wp-cli.sh` with a 512 MB PHP memory limit. Before checking for `/wc/v3/` routes, the workflow runs `rest_pre_dispatch` with a synthetic `GET /` request so WooCommerce 10.3+ registers its routes.
+
 ## Secrets
 
 - **Satis / webhook:** `WEBHOOK_TOKEN` (for Satis dispatch)
@@ -28,6 +32,5 @@ Files live under **`.github/workflows/`**.
 
 ## Variables (repository / org)
 
-- **AI evals:** `CLOUDFLARE_AI_GATEWAY_ID`. Optional `MCP_EVAL_NAMESPACE` (default `blu`) if set on the job env.
-- **Eval model:** CI and the local runner default to `openai/gpt-6-luna`. Override it with the `model` workflow input or the local `MODEL` environment variable. For GPT-6 requests with function tools, the runner sends `reasoning_effort: none` by default. Set `EVAL_REASONING_EFFORT` to override it, or use `omit` or `off` to leave the parameter out.
+- **AI evals:** `CLOUDFLARE_AI_GATEWAY_ID`. Optional `MCP_EVAL_NAMESPACE` (default `blu`) if set on the job env. Default eval model is `openai/gpt-6-luna` (similar cost tier to retired `gpt-5-mini`; override via workflow_dispatch `model` or `MODEL` env). For GPT-6 models with tools, the runner sets `reasoning_effort: none` by default. Set `EVAL_REASONING_EFFORT` to another value, or `omit`/`off` to leave the parameter out (for models such as `gpt-4o-mini` that reject it).
 
