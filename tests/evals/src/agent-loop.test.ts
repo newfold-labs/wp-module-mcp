@@ -1,8 +1,53 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { runAgentEval } from './agent-loop.js';
+import { buildChatCompletionBody, runAgentEval } from './agent-loop.js';
 import { safeTrace, summarizeFailure } from './diagnostics.js';
+
+test('buildChatCompletionBody applies reasoning defaults and overrides only with function tools', (t) => {
+  const previous = process.env.EVAL_REASONING_EFFORT;
+  t.after(() => {
+    if (previous === undefined) delete process.env.EVAL_REASONING_EFFORT;
+    else process.env.EVAL_REASONING_EFFORT = previous;
+  });
+  delete process.env.EVAL_REASONING_EFFORT;
+
+  const tools = [{ type: 'function' as const, function: { name: 'blu-call-ability', description: 'x', parameters: { type: 'object', properties: {} } } }];
+  const messages = [{ role: 'user' as const, content: 'hi' }];
+  const model = 'openai/gpt-6-luna';
+  const body = buildChatCompletionBody(model, messages, tools);
+  assert.equal(body.tool_choice, 'auto');
+  assert.equal(body.reasoning_effort, 'none');
+  assert.equal((body.tools as unknown[]).length, 1);
+  assert.equal('reasoning_effort' in buildChatCompletionBody(model, messages, []), false);
+  assert.equal('reasoning_effort' in buildChatCompletionBody('openai/gpt-4o-mini', messages, tools), false);
+
+  process.env.EVAL_REASONING_EFFORT = 'low';
+  assert.equal(buildChatCompletionBody(model, messages, tools).reasoning_effort, 'low');
+  assert.equal('reasoning_effort' in buildChatCompletionBody(model, messages, []), false);
+
+  for (const effort of ['omit', 'off']) {
+    process.env.EVAL_REASONING_EFFORT = effort;
+    assert.equal('reasoning_effort' in buildChatCompletionBody(model, messages, tools), false, effort);
+  }
+});
+
+test('runAgentEval omits tool settings from the outgoing request when no tools are available', async (t) => {
+  const model = 'openai/gpt-6-luna';
+  const prompt = 'Check styles';
+  let requestBody: unknown;
+  t.mock.method(globalThis, 'fetch', async (_input: unknown, init: RequestInit) => {
+    requestBody = JSON.parse(String(init.body));
+    return Response.json({ choices: [{ message: { role: 'assistant', content: 'Done' } }] });
+  });
+
+  await runAgentEval({
+    client: {} as Client, tools: [], prompt, expectedTool: 'blu_get-active-global-styles',
+    model, gatewayUrl: 'http://example.invalid', gatewayToken: 'test',
+  });
+
+  assert.deepEqual(requestBody, { model, messages: [{ role: 'user', content: prompt }] });
+});
 
 test('outcome cases keep running after a selected tool until WordPress state matches', async () => {
   const originalFetch = globalThis.fetch;
