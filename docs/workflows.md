@@ -32,6 +32,8 @@ Files live under **`.github/workflows/`**.
 
 ## AI eval model and tool calling
 
+The workflow fails after reporting results if **zero cases pass and at least one case errors**, as can happen with a retired model. Tool-selection mismatches alone remain advisory, even if no cases pass. The check uses the pass count, not the rounded pass rate.
+
 CI and the local runner default to `openai/gpt-6-luna`. The runner uses Chat Completions, so choose a model that supports function calling on that endpoint when setting the `model` workflow input or local `MODEL` variable. [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) requires the Responses API for tools. Its pricing entry is for cost estimates only.
 
 - **Tool selection:** The runner sends `tool_choice: auto` with function tools. When no tools are available, it omits `tools`, `tool_choice`, and `reasoning_effort`.

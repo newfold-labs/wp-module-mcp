@@ -392,6 +392,7 @@ jobs:
       - name: Check eval results
         if: steps.changes.outputs.skip != 'true' && steps.changes.outputs.skip_ai != 'true'
         env:
+          PASS: ${{ steps.eval.outputs.pass || 0 }}
           FAIL: ${{ steps.eval.outputs.fail || 0 }}
           ERROR: ${{ steps.eval.outputs.error || 0 }}
           PASS_RATE: ${{ steps.eval.outputs.pass_rate || 0 }}
@@ -413,7 +414,10 @@ jobs:
           echo "Token usage: ${TOTAL_TOKENS} total (${PROMPT_TOKENS} prompt, ${CACHED_TOKENS} cached, ${COMPLETION_TOKENS} completion) | Est. cost: ${ESTIMATED_COST}"
           echo "::notice title=AI Eval Usage::Tokens: ${TOTAL_TOKENS} (${PROMPT_TOKENS} in, ${CACHED_TOKENS} cached, ${COMPLETION_TOKENS} out) | Est. cost: ${ESTIMATED_COST} | Pass rate: ${PASS_RATE}%"
 
-          if [ "$FAIL" -gt 0 ] || [ "$ERROR" -gt 0 ]; then
+          if [ "$PASS" -eq 0 ] && [ "$ERROR" -gt 0 ]; then
+            echo "::error::No AI evals passed and $ERROR case(s) errored. Check the model and gateway response in the eval trace."
+            exit 1
+          elif [ "$FAIL" -gt 0 ] || [ "$ERROR" -gt 0 ]; then
             echo "::warning::AI eval reported $FAIL model-selection mismatch(es) and $ERROR error(s). See the PR report. Pass rate: ${PASS_RATE}%"
           elif [ "$EVAL_OUTCOME" != "success" ]; then
             echo "::warning::AI eval did not complete. See the job log; deterministic MCP smoke test remains required."
