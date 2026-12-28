@@ -22,6 +22,26 @@ test('normalizes provider prefixes and snapshot dates for pricing lookup', () =>
   });
 });
 
+test('estimates Luna and Terra costs using separate uncached, cached and output rates', (t) => {
+  for (const key of ['EVAL_INPUT_COST_PER_1M', 'EVAL_CACHED_INPUT_COST_PER_1M', 'EVAL_OUTPUT_COST_PER_1M']) {
+    const previous = process.env[key];
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+    delete process.env[key];
+  }
+
+  const tokens = { prompt_tokens: 1500, prompt_tokens_details: { cached_tokens: 500 }, completion_tokens: 100 };
+  for (const [model, cost] of [
+    ['openai/gpt-6-luna', 0.000155],
+    ['openai/gpt-6.1-terra', 0.001525],
+  ] as const) {
+    const usage = addTurnUsage(createEmptyUsage(model), tokens, model);
+    assert.equal(usage.estimatedCostUsd, cost, model);
+  }
+});
+
 test('computes multi-turn token usage and cached-input discounted USD cost', () => {
   let usage = createEmptyUsage('openai/gpt-5-mini');
   usage = addTurnUsage(

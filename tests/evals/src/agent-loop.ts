@@ -120,10 +120,10 @@ function collectMatchingCalls(
 
 type OutboundChatMessage = Omit<ChatMessage, 'toolError'>;
 
-/** GPT-6 Chat Completions models reject function tools unless reasoning is disabled. */
+/** GPT-6 Luna and Sol require reasoning_effort: none for Chat Completions function calls. */
 export function modelDefaultsReasoningEffortNone(model: string): boolean {
   const withoutProvider = model.trim().toLowerCase().replace(/^[^/]+\//, '');
-  return withoutProvider.startsWith('gpt-6');
+  return withoutProvider === 'gpt-6-luna' || withoutProvider === 'gpt-6-sol';
 }
 
 /** Chat Completions payload for the Cloudflare OpenAI-compat gateway. */
