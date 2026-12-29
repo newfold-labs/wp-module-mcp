@@ -84,7 +84,7 @@
     "test-coverage": "Run wpunit tests with coverage."
   },
   "require": {
-    "wordpress/mcp-adapter": "^0.7.3",
+    "wordpress/mcp-adapter": "^0.7.4",
     "wordpress/abilities-api": "^0.4.0",
     "firebase/php-jwt": "^6.10.0",
     "smalot/pdfparser": "^2.15"
@@ -94,6 +94,6 @@
     "lucatume/wp-browser": "*",
     "phpunit/phpcov": "*",
     "newfold-labs/wp-php-standards": "^2.0",
-    "wp-cli/i18n-command": "^3.1.0"
+    "wp-cli/i18n-command": "^3.1.1"
   }
 }

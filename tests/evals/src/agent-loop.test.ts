@@ -1,8 +1,71 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { runAgentEval } from './agent-loop.js';
+import { buildChatCompletionBody, runAgentEval } from './agent-loop.js';
 import { safeTrace, summarizeFailure } from './diagnostics.js';
+
+const functionTools = [{
+  type: 'function' as const,
+  function: { name: 'blu-call-ability', description: 'Call an ability', parameters: { type: 'object', properties: {} } },
+}];
+
+function clearReasoningOverride(t: TestContext) {
+  const previous = process.env.EVAL_REASONING_EFFORT;
+  t.after(() => {
+    if (previous === undefined) delete process.env.EVAL_REASONING_EFFORT;
+    else process.env.EVAL_REASONING_EFFORT = previous;
+  });
+  delete process.env.EVAL_REASONING_EFFORT;
+}
+
+test('only GPT-6 Luna and Sol default to no reasoning with function tools', (t) => {
+  clearReasoningOverride(t);
+  const messages = [{ role: 'user' as const, content: 'hi' }];
+  for (const model of ['openai/gpt-6-luna', 'gpt-6-luna', 'openai/gpt-6-sol', 'gpt-6-sol']) {
+    assert.equal(buildChatCompletionBody(model, messages, functionTools).reasoning_effort, 'none', model);
+  }
+  for (const model of ['openai/gpt-6.1-terra', 'openai/gpt-6.2-sol', 'gpt-6-sol-preview', 'openai/gpt-5.4-mini']) {
+    assert.equal('reasoning_effort' in buildChatCompletionBody(model, messages, functionTools), false, model);
+  }
+});
+
+test('local reasoning overrides apply only with tools and can omit the parameter', (t) => {
+  clearReasoningOverride(t);
+  const messages = [{ role: 'user' as const, content: 'hi' }];
+  const model = 'openai/gpt-5.4-mini';
+  process.env.EVAL_REASONING_EFFORT = 'low';
+  assert.equal(buildChatCompletionBody(model, messages, functionTools).reasoning_effort, 'low');
+  assert.equal('reasoning_effort' in buildChatCompletionBody(model, messages, []), false);
+
+  for (const effort of ['omit', 'off']) {
+    process.env.EVAL_REASONING_EFFORT = effort;
+    assert.equal('reasoning_effort' in buildChatCompletionBody(model, messages, functionTools), false, effort);
+  }
+});
+
+test('runAgentEval sends Luna tool settings only when the outgoing request includes tools', async (t) => {
+  clearReasoningOverride(t);
+  const model = 'openai/gpt-6-luna';
+  const prompt = 'Check styles';
+  const messages = [{ role: 'user', content: prompt }];
+  const requests: unknown[] = [];
+  t.mock.method(globalThis, 'fetch', async (_input: unknown, init: RequestInit) => {
+    requests.push(JSON.parse(String(init.body)));
+    return Response.json({ choices: [{ message: { role: 'assistant', content: 'Done' } }] });
+  });
+
+  for (const tools of [[], functionTools]) {
+    await runAgentEval({
+      client: {} as Client, tools, prompt, expectedTool: 'blu_get-active-global-styles',
+      model, gatewayUrl: 'http://example.invalid', gatewayToken: 'test',
+    });
+  }
+
+  assert.deepEqual(requests, [
+    { model, messages },
+    { model, messages, tools: functionTools, tool_choice: 'auto', reasoning_effort: 'none' },
+  ]);
+});
 
 test('outcome cases keep running after a selected tool until WordPress state matches', async () => {
   const originalFetch = globalThis.fetch;

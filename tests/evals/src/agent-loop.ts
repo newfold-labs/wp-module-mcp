@@ -119,6 +119,37 @@ function collectMatchingCalls(
   return { matched, lastRelevant };
 }
 
+type OutboundChatMessage = Omit<ChatMessage, 'toolError'>;
+
+/** GPT-6 Luna and Sol require reasoning_effort: none for Chat Completions function calls. */
+export function modelDefaultsReasoningEffortNone(model: string): boolean {
+  const withoutProvider = model.trim().toLowerCase().replace(/^[^/]+\//, '');
+  return withoutProvider === 'gpt-6-luna' || withoutProvider === 'gpt-6-sol';
+}
+
+/** Chat Completions payload for the Cloudflare OpenAI-compat gateway. */
+export function buildChatCompletionBody(
+  model: string,
+  messages: OutboundChatMessage[],
+  tools: OpenAiFunctionTool[],
+): Record<string, unknown> {
+  const body: Record<string, unknown> = { model, messages };
+  if (tools.length > 0) {
+    body.tools = tools;
+    body.tool_choice = 'auto';
+    const effort = process.env.EVAL_REASONING_EFFORT?.trim();
+    if (effort === 'omit' || effort === 'off' || effort === 'false' || effort === '0') {
+      return body;
+    }
+    if (effort && effort.length > 0) {
+      body.reasoning_effort = effort;
+    } else if (modelDefaultsReasoningEffortNone(model)) {
+      body.reasoning_effort = 'none';
+    }
+  }
+  return body;
+}
+
 export async function runAgentEval(options: AgentEvalOptions): Promise<AgentEvalResult> {
   const expectedNorm = normalizeToolName(options.expectedTool);
   const maxTurns = options.maxTurns ?? DEFAULT_MAX_TURNS;
@@ -159,7 +190,13 @@ export async function runAgentEval(options: AgentEvalOptions): Promise<AgentEval
               'cf-aig-authorization': `Bearer ${options.gatewayToken}`,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ model: options.model, messages: messages.map(({ toolError: _toolError, ...message }) => message), tools, tool_choice: 'auto' }),
+            body: JSON.stringify(
+              buildChatCompletionBody(
+                options.model,
+                messages.map(({ toolError: _toolError, ...message }) => message),
+                tools,
+              ),
+            ),
             signal: AbortSignal.timeout(60_000),
           });
           break;
