@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: 'Model to use for evals (e.g. openai/gpt-5-mini, openai/gpt-4o)'
+        description: 'Model with Chat Completions function calling (e.g. openai/gpt-6-luna)'
         required: false
-        default: 'openai/gpt-5-mini'
+        default: 'openai/gpt-6-luna'
         type: string
       run_all:
         description: 'Run all test cases (ignore file change filtering)'
@@ -38,7 +38,7 @@ jobs:
     timeout-minutes: 90
     env:
       CF_AI_GATEWAY_URL: 'https://gateway.ai.cloudflare.com/v1/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/${{ vars.CLOUDFLARE_AI_GATEWAY_ID }}/compat/chat/completions'
-      MODEL: ${{ inputs.model || 'openai/gpt-5-mini' }}
+      MODEL: ${{ inputs.model || 'openai/gpt-6-luna' }}
       MCP_EVAL_SERVER_URL: 'http://localhost:8888/index.php?rest_route=/blu/mcp'
       MCP_EVAL_NAMESPACE: 'blu'
       WP_EVAL_USER: admin
@@ -392,6 +392,7 @@ jobs:
       - name: Check eval results
         if: steps.changes.outputs.skip != 'true' && steps.changes.outputs.skip_ai != 'true'
         env:
+          PASS: ${{ steps.eval.outputs.pass || 0 }}
           FAIL: ${{ steps.eval.outputs.fail || 0 }}
           ERROR: ${{ steps.eval.outputs.error || 0 }}
           PASS_RATE: ${{ steps.eval.outputs.pass_rate || 0 }}
@@ -413,7 +414,10 @@ jobs:
           echo "Token usage: ${TOTAL_TOKENS} total (${PROMPT_TOKENS} prompt, ${CACHED_TOKENS} cached, ${COMPLETION_TOKENS} completion) | Est. cost: ${ESTIMATED_COST}"
           echo "::notice title=AI Eval Usage::Tokens: ${TOTAL_TOKENS} (${PROMPT_TOKENS} in, ${CACHED_TOKENS} cached, ${COMPLETION_TOKENS} out) | Est. cost: ${ESTIMATED_COST} | Pass rate: ${PASS_RATE}%"
 
-          if [ "$FAIL" -gt 0 ] || [ "$ERROR" -gt 0 ]; then
+          if [ "$PASS" -eq 0 ] && [ "$ERROR" -gt 0 ]; then
+            echo "::error::No AI evals passed and $ERROR case(s) errored. Check the model and gateway response in the eval trace."
+            exit 1
+          elif [ "$FAIL" -gt 0 ] || [ "$ERROR" -gt 0 ]; then
             echo "::warning::AI eval reported $FAIL model-selection mismatch(es) and $ERROR error(s). See the PR report. Pass rate: ${PASS_RATE}%"
           elif [ "$EVAL_OUTCOME" != "success" ]; then
             echo "::warning::AI eval did not complete. See the job log; deterministic MCP smoke test remains required."

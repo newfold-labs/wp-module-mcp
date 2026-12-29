@@ -30,3 +30,15 @@ Files live under **`.github/workflows/`**.
 
 - **AI evals:** `CLOUDFLARE_AI_GATEWAY_ID`. Optional `MCP_EVAL_NAMESPACE` (default `blu`) if set on the job env.
 
+## AI eval model and tool calling
+
+The workflow fails after reporting results if **zero cases pass and at least one case errors**, as can happen with a retired model. Tool-selection mismatches alone remain advisory, even if no cases pass. The check uses the pass count, not the rounded pass rate.
+
+CI and the local runner default to `openai/gpt-6-luna`. The runner uses Chat Completions, so choose a model that supports function calling on that endpoint when setting the `model` workflow input or local `MODEL` variable. [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) requires the Responses API for tools. Its pricing entry is for cost estimates only.
+
+- **Tool selection:** The runner sends `tool_choice: auto` with function tools. When no tools are available, it omits `tools`, `tool_choice`, and `reasoning_effort`.
+- **Reasoning effort:** Only [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) and [GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol) automatically receive `reasoning_effort: none`. Both require this value for Chat Completions function calls. Leave `EVAL_REASONING_EFFORT` unset for these models.
+- **Local override for other models:** Set `EVAL_REASONING_EFFORT` to a supported value. `omit` and `off` both omit the parameter, leaving the model's default in effect; they do **not** disable reasoning. Luna defaults to `medium` when the parameter is omitted, which is incompatible with function calls here. The workflow does not expose this override.
+
+These evals measure tool selection under the runner's settings. They do not establish how production BLU chat behaves with a different model, API, or reasoning effort. Testing Luna with reasoning and tools would require the Responses API.
+
